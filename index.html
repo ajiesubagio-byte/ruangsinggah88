@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Booking Kos Jam-jaman</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f6f6f6; }
+    h2 { color: #333; }
+    form, table { background: #fff; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    label { display: block; margin-top: 8px; }
+    input, select, button { padding: 6px; margin-top: 4px; width: 100%; }
+    table { border-collapse: collapse; width: 100%; margin-top: 15px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { cursor: pointer; background: #f2f2f2; }
+    .section { margin-bottom: 40px; }
+    .filter-container { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <h2>Form Booking Kamar Kos Jam-jaman</h2>
+  <div class="section">
+    <form id="bookingForm">
+      <label>Nama Customer:</label>
+      <input type="text" id="namaCustomer" required />
+      
+      <label>Admin:</label>
+      <input type="text" id="namaAdmin" required />
+
+      <label>Nomor Kamar:</label>
+      <input type="text" id="nomorKamar" required />
+
+      <label>Tanggal Masuk:</label>
+      <input type="date" id="tanggalMasuk" required />
+
+      <label>Jam Masuk:</label>
+      <input type="time" id="jamMasuk" required />
+
+      <label>Jam Keluar:</label>
+      <input type="time" id="jamKeluar" required />
+
+      <label>Harga (Rp):</label>
+      <input type="number" id="harga" required />
+
+      <label>Metode Pembayaran:</label>
+      <select id="metodePembayaran" required>
+        <option value="Cash">Cash</option>
+        <option value="Transfer">Transfer</option>
+      </select>
+
+      <button type="submit">Simpan Booking</button>
+    </form>
+  </div>
+
+  <div class="section">
+    <h2>Daftar Booking</h2>
+    <div class="filter-container">
+      <input type="text" id="filterNomorKamar" placeholder="Filter Nomor Kamar..." />
+      <input type="date" id="filterTanggal" />
+      <button onclick="muatData()">Terapkan Filter</button>
+    </div>
+    <table id="bookingTable">
+      <thead>
+        <tr>
+          <th onclick="urutkan(0)">Nama</th>
+          <th onclick="urutkan(1)">Admin</th>
+          <th onclick="urutkan(2)">Nomor Kamar</th>
+          <th onclick="urutkan(3)">Tanggal</th>
+          <th onclick="urutkan(4)">Jam Masuk</th>
+          <th onclick="urutkan(5)">Jam Keluar</th>
+          <th>Harga</th>
+          <th>Biaya Admin</th>
+          <th>Total Bersih</th>
+          <th>Metode</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Laporan Keuangan</h2>
+    <div class="filter-container">
+      <label>Filter Periode:</label>
+      <select id="periodeFilter">
+        <option value="harian">Harian</option>
+        <option value="mingguan">Mingguan</option>
+        <option value="bulanan">Bulanan</option>
+      </select>
+      <button onclick="tampilkanLaporan()">Tampilkan</button>
+    </div>
+    <table id="laporanTable">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Jumlah Booking</th>
+          <th>Total Pendapatan</th>
+          <th>Total Admin</th>
+          <th>Total Bersih</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    const scriptURL = 'https://script.google.com/macros/s/AKfycbzeYDSZrwf9ZAwSlDwuveUdWC4I5WUuZyDt3zc9zpN-Fn2UTPyT1Zv-SDHjDhH_6oRqIQ/exec';
+
+    // Simpan Booking ke Spreadsheet
+    document.getElementById('bookingForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const data = {
+        namaCustomer: namaCustomer.value,
+        namaAdmin: namaAdmin.value,
+        nomorKamar: nomorKamar.value,
+        tanggalMasuk: tanggalMasuk.value,
+        jamMasuk: jamMasuk.value,
+        jamKeluar: jamKeluar.value,
+        harga: parseInt(harga.value),
+        metodePembayaran: metodePembayaran.value
+      };
+
+      fetch(scriptURL + '?action=addBooking', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      })
+      .then(r => r.json())
+      .then(() => {
+        alert('Booking berhasil disimpan!');
+        document.getElementById('bookingForm').reset();
+        muatData();
+      })
+      .catch(err => alert('Gagal menyimpan: ' + err));
+    });
+
+    // Muat daftar booking
+    async function muatData() {
+      const kamar = document.getElementById('filterNomorKamar').value;
+      const tanggal = document.getElementById('filterTanggal').value;
+
+      const res = await fetch(scriptURL + '?action=getBookings');
+      const data = await res.json();
+
+      const tbody = document.querySelector('#bookingTable tbody');
+      tbody.innerHTML = '';
+
+      data.filter(d => 
+        (!kamar || d.nomorKamar.includes(kamar)) &&
+        (!tanggal || d.tanggalMasuk === tanggal)
+      ).forEach(d => {
+        const adminFee = 25000;
+        const totalBersih = d.harga - adminFee;
+        tbody.innerHTML += `
+          <tr>
+            <td>${d.namaCustomer}</td>
+            <td>${d.namaAdmin}</td>
+            <td>${d.nomorKamar}</td>
+            <td>${d.tanggalMasuk}</td>
+            <td>${d.jamMasuk}</td>
+            <td>${d.jamKeluar}</td>
+            <td>${d.harga.toLocaleString()}</td>
+            <td>${adminFee.toLocaleString()}</td>
+            <td>${totalBersih.toLocaleString()}</td>
+            <td>${d.metodePembayaran}</td>
+          </tr>`;
+      });
+    }
+
+    // Urutkan tabel
+    function urutkan(col) {
+      const table = document.getElementById('bookingTable');
+      let rows = Array.from(table.rows).slice(1);
+      const asc = table.dataset.sortAsc !== 'true';
+      rows.sort((a, b) => a.cells[col].innerText.localeCompare(b.cells[col].innerText));
+      if (!asc) rows.reverse();
+      rows.forEach(r => table.tBodies[0].appendChild(r));
+      table.dataset.sortAsc = asc;
+    }
+
+    // Laporan keuangan
+    async function tampilkanLaporan() {
+      const periode = document.getElementById('periodeFilter').value;
+      const res = await fetch(scriptURL + '?action=getReport&period=' + periode);
+      const data = await res.json();
+
+      const tbody = document.querySelector('#laporanTable tbody');
+      tbody.innerHTML = '';
+      data.forEach(r => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${r.tanggal}</td>
+            <td>${r.jumlahBooking}</td>
+            <td>${r.totalPendapatan.toLocaleString()}</td>
+            <td>${r.totalAdmin.toLocaleString()}</td>
+            <td>${r.totalBersih.toLocaleString()}</td>
+          </tr>`;
+      });
+    }
+
+    muatData();
+  </script>
+</body>
+</html>
